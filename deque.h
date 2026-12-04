@@ -1,18 +1,32 @@
 #ifndef LABA3_DEQUE_H
 #define LABA3_DEQUE_H
 
-#define DEQUE_CAPACITY 10000
+typedef struct Node {
+    int value;
+    struct Node *next;
+    struct Node *prev;
+} Node;
 
 typedef struct {
-    int data[DEQUE_CAPACITY];
-    int front;
+    Node *front;
+    Node *back;
     int size;
 } Deque;
 
 void initializeDeque(Deque *deque);
+
 int pushFront(Deque *deque, int value);
 int pushBack(Deque *deque, int value);
+
 int popFront(Deque *deque, int *value);
 int popBack(Deque *deque, int *value);
+
+void printDeque(Deque *deque);
+
+int editDeque(Deque *deque, int position, int newValue);
+int insertAtPosition(Deque *deque, int position, int newValue);
+int deleteAtPosition(Deque *deque, int position, int *value);
+
+void clearDeque(Deque *deque);
 
 #endif
