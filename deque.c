@@ -17,6 +17,10 @@ int pushFront(Deque *deque, int value) {
         return 0;
     }
 
+    newNode->heapLeft = NULL;
+    newNode->heapRight = NULL;
+    newNode->heapParent = NULL;
+
     newNode->value = value;
     newNode->next = deque->front;
     newNode->prev = NULL;
@@ -39,6 +43,10 @@ int pushBack(Deque *deque, int value) {
     if (newNode == NULL) {
         return 0;
     }
+
+    newNode->heapLeft = NULL;
+    newNode->heapRight = NULL;
+    newNode->heapParent = NULL;
 
     newNode->value = value;
     newNode->next = NULL;
@@ -150,6 +158,10 @@ int insertAtPosition(Deque *deque, int position, int newValue) {
     if (newNode == NULL) {
         return 0;
     }
+
+    newNode->heapLeft = NULL;
+    newNode->heapRight = NULL;
+    newNode->heapParent = NULL;
 
     current = deque->front;
 

@@ -5,7 +5,11 @@
 
 void bubbleSort(Deque *deque);
 
+void buildHeapTree(Deque *deque);
+void swapParentChild(Node **heapRoot, Node *parent, Node *child);
+void heapifyDown(Node **heapRoot, Node *current);
+void buildMaxHeap(Node **rootLink);
+Node *getHeapNodeByIndex(Node *root, int index);
 void heapSort(Deque *deque);
-void heapify(Deque *deque, int heapSize, int rootIndex);
 
 #endif

@@ -5,6 +5,10 @@ typedef struct Node {
     int value;
     struct Node *next;
     struct Node *prev;
+
+    struct Node *heapRight;
+    struct Node *heapLeft;
+    struct Node *heapParent;
 } Node;
 
 typedef struct {

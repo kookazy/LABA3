@@ -13,10 +13,20 @@ int main(void) {
 
     pushBack(&deque, 30);
     pushBack(&deque, 10);
+    pushBack(&deque, 40);
     pushBack(&deque, 20);
     pushBack(&deque, 5);
-    bubbleSort(&deque);
+
+    printf("До сортировки:\n");
     printDeque(&deque);
+
+    heapSort(&deque);
+
+    printf("После Heap Sort:\n");
+    printDeque(&deque);
+
     clearDeque(&deque);
+
+
     return 0;
 }
