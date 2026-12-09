@@ -3,13 +3,23 @@
 
 #include "deque.h"
 
+Node *takeFrontNode(Deque *deque);
+void putBackNode(Deque *deque, Node *node);
+
 void bubbleSort(Deque *deque);
 
+void detachNode(Deque *deque, Node *node);
+void putFrontNode(Deque *deque, Node *node);
+
 void buildHeapTree(Deque *deque);
-void swapParentChild(Node **heapRoot, Node *parent, Node *child);
-void heapifyDown(Node **heapRoot, Node *current);
-void buildMaxHeap(Node **rootLink);
+
+Node *swapParentChild(Node *heapRoot, Node *parent, Node *child);
+Node *heapifyDown(Node *heapRoot, Node *current);
+
+int countDequeNodes(Deque *deque);
 Node *getHeapNodeByIndex(Node *root, int index);
+Node *buildMaxHeap(Deque *deque);
+
 void heapSort(Deque *deque);
 
 #endif

@@ -2,53 +2,139 @@
 
 #include <stddef.h>
 
-void bubbleSort(Deque *deque) {
-    Node *left, *right, *current, *before, *after;
+Node *takeFrontNode(Deque *deque) {
+    Node *node;
 
-    if (deque == NULL || deque->size < 2) {
+    if (deque == NULL || deque->front == NULL) {
+        return NULL;
+    }
+
+    node = deque->front;
+    deque->front = node->next;
+
+    if (deque->front == NULL) {
+        deque->back = NULL;
+    } else {
+        deque->front->prev = NULL;
+    }
+
+    node->next = NULL;
+    node->prev = NULL;
+
+    return node;
+}
+
+void putBackNode(Deque *deque, Node *node) {
+    if (deque == NULL || node == NULL) {
         return;
     }
 
-    for (int i = 0; i < deque->size - 1; i++) {
-        current = deque->front;
-        for (int j = 0; j < deque->size - i - 1; j++) {
-            left = current;
-            right = current->next;
+    node->next = NULL;
+    node->prev = deque->back;
 
-            if (left->value > right->value) {
-                before = left->prev;
-                after = right->next;
+    if (deque->back == NULL) {
+        deque->front = node;
+        deque->back = node;
+    } else {
+        deque->back->next = node;
+        deque->back = node;
+    }
+}
 
-                if (before == NULL) {
-                    deque->front = right;
-                } else {
-                    before->next = right;
-                }
+void bubbleSort(Deque *deque) {
+    Deque tempDeque;
+    Deque *source;
+    Deque *destination;
+    Deque *tempPointer;
 
-                if (after == NULL) {
-                    deque->back = left;
-                } else {
-                    after->prev = left;
-                }
+    Node *current;
+    Node *next;
 
-                right->prev = before;
-                right->next = left;
+    int swapped;
 
-                left->prev = right;
-                left->next = after;
+    if (deque == NULL || deque->front == NULL) {
+        return;
+    }
+
+    initializeDeque(&tempDeque);
+
+    source = deque;
+    destination = &tempDeque;
+
+    swapped = 1;
+
+    while (swapped == 1) {
+        swapped = 0;
+
+        current = takeFrontNode(source);
+
+        while (source->front != NULL) {
+            next = takeFrontNode(source);
+
+            if (current->value > next->value) {
+                putBackNode(destination, next);
+                swapped = 1;
             } else {
-                current = right;
+                putBackNode(destination, current);
+                current = next;
             }
         }
+
+        putBackNode(destination, current);
+
+        tempPointer = source;
+        source = destination;
+        destination = tempPointer;
+    }
+
+    if (source != deque) {
+        *deque = *source;
+    }
+}
+
+void detachNode(Deque *deque, Node *node) {
+    if (deque == NULL || node == NULL) {
+        return;
+    }
+
+    if (node->prev != NULL) {
+        node->prev->next = node->next;
+    } else {
+        deque->front = node->next;
+    }
+
+    if (node->next != NULL) {
+        node->next->prev = node->prev;
+    } else {
+        deque->back = node->prev;
+    }
+
+    node->next = NULL;
+    node->prev = NULL;
+}
+
+void putFrontNode(Deque *deque, Node *node) {
+    if (deque == NULL || node == NULL) {
+        return;
+    }
+
+    node->prev = NULL;
+    node->next = deque->front;
+
+    if (deque->front == NULL) {
+        deque->front = node;
+        deque->back = node;
+    } else {
+        deque->front->prev = node;
+        deque->front = node;
     }
 }
 
 void buildHeapTree(Deque *deque) {
-    Node *parent;
-    Node *child;
     Node *current;
+    Node *parent;
 
-    if (deque == NULL) {
+    if (deque == NULL || deque->front == NULL) {
         return;
     }
 
@@ -62,45 +148,58 @@ void buildHeapTree(Deque *deque) {
         current = current->next;
     }
 
-    if (deque->size < 2) {
-        return;
-    }
-
     parent = deque->front;
-    child = parent->next;
+    current = parent->next;
 
-    while (child != NULL) {
-        parent->heapLeft = child;
-        child->heapParent = parent;
-        child = child->next;
-        if (child != NULL) {
-            parent->heapRight = child;
-            child->heapParent = parent;
-            child = child->next;
+    while (current != NULL) {
+        if (parent->heapLeft == NULL) {
+            parent->heapLeft = current;
+            current->heapParent = parent;
+        } else {
+            parent->heapRight = current;
+            current->heapParent = parent;
+
+            parent = parent->next;
         }
-        parent = parent->next;
+
+        current = current->next;
     }
 }
 
-void swapParentChild(Node **heapRoot, Node *parent, Node *child) {
-    Node *grandParent, *sibling, *childLeft, *childRight;
+Node *swapParentChild(Node *heapRoot, Node *parent, Node *child) {
+    Node *grandParent;
+    Node *parentLeft;
+    Node *parentRight;
+    Node *childLeft;
+    Node *childRight;
+    Node *sibling;
+
     int childIsLeft;
+
+    if (parent == NULL || child == NULL) {
+        return heapRoot;
+    }
 
     grandParent = parent->heapParent;
 
-    childIsLeft = (parent->heapLeft == child);
-
-    if (childIsLeft) {
-        sibling = parent->heapRight;
-    } else {
-        sibling = parent->heapLeft;
-    }
+    parentLeft = parent->heapLeft;
+    parentRight = parent->heapRight;
 
     childLeft = child->heapLeft;
     childRight = child->heapRight;
 
+    if (parentLeft == child) {
+        childIsLeft = 1;
+        sibling = parentRight;
+    } else if (parentRight == child) {
+        childIsLeft = 0;
+        sibling = parentLeft;
+    } else {
+        return heapRoot;
+    }
+
     if (grandParent == NULL) {
-        *heapRoot = child;
+        heapRoot = child;
     } else if (grandParent->heapLeft == parent) {
         grandParent->heapLeft = child;
     } else {
@@ -109,7 +208,7 @@ void swapParentChild(Node **heapRoot, Node *parent, Node *child) {
 
     child->heapParent = grandParent;
 
-    if (childIsLeft) {
+    if (childIsLeft == 1) {
         child->heapLeft = parent;
         child->heapRight = sibling;
     } else {
@@ -117,12 +216,11 @@ void swapParentChild(Node **heapRoot, Node *parent, Node *child) {
         child->heapRight = parent;
     }
 
-    parent->heapParent = child;
-
     if (sibling != NULL) {
         sibling->heapParent = child;
     }
 
+    parent->heapParent = child;
     parent->heapLeft = childLeft;
     parent->heapRight = childRight;
 
@@ -133,171 +231,190 @@ void swapParentChild(Node **heapRoot, Node *parent, Node *child) {
     if (childRight != NULL) {
         childRight->heapParent = parent;
     }
+
+    return heapRoot;
 }
 
-void heapifyDown(Node **heapRoot, Node *current) {
+Node *heapifyDown(Node *heapRoot, Node *current) {
     Node *largest;
 
-    if (heapRoot == NULL || current == NULL) {
-        return;
-    }
-    
     while (current != NULL) {
         largest = current;
 
-        if (current->heapLeft != NULL && current->heapLeft->value > largest->value) {
+        if (current->heapLeft != NULL &&
+            current->heapLeft->value > largest->value) {
             largest = current->heapLeft;
-        }
+            }
 
-        if (current->heapRight != NULL && current->heapRight->value > largest->value) {
+        if (current->heapRight != NULL &&
+            current->heapRight->value > largest->value) {
             largest = current->heapRight;
-        }
+            }
 
         if (largest == current) {
             break;
         }
 
-        swapParentChild(heapRoot, current, largest);
+        heapRoot = swapParentChild(heapRoot, current, largest);
     }
+
+    return heapRoot;
 }
 
-void buildMaxHeap(Node **rootLink) {
-    if (rootLink == NULL || *rootLink == NULL) {
-        return;
+int countDequeNodes(Deque *deque) {
+    Node *current;
+    int count = 0;
+
+    if (deque == NULL) {
+        return 0;
     }
 
-    buildMaxHeap(&(*rootLink)->heapLeft);
-    buildMaxHeap(&(*rootLink)->heapRight);
+    current = deque->front;
 
-    heapifyDown(rootLink, *rootLink);
+    while (current != NULL) {
+        count++;
+        current = current->next;
+    }
+
+    return count;
 }
 
 Node *getHeapNodeByIndex(Node *root, int index) {
-    Node *current;
-    unsigned int position;
-    unsigned int mask;
+    Node *parent;
 
-    if (root == NULL || index < 0) {
+    if (root == NULL || index < 1) {
         return NULL;
     }
 
-    current = root;
-    position = (unsigned int) index + 1;
-    mask = 1;
-
-    while (mask <= position / 2) {
-        mask <<= 1;
+    if (index == 1) {
+        return root;
     }
 
-    mask >>= 1;
+    parent = getHeapNodeByIndex(root, index / 2);
 
-    while (mask > 0 && current != NULL) {
-        if ((position & mask) == 0) {
-            current = current->heapLeft;
-        } else {
-            current = current->heapRight;
-        }
-
-        mask >>= 1;
+    if (parent == NULL) {
+        return NULL;
     }
 
-    return current;
+    if (index % 2 == 0) {
+        return parent->heapLeft;
+    }
+
+    return parent->heapRight;
 }
 
-void heapSort(Deque *deque) {
+Node *buildMaxHeap(Deque *deque) {
     Node *heapRoot;
-    Node *sortedFront;
-    Node *sortedBack;
-    Node *maxNode;
-    Node *lastNode;
-    Node *lastParent;
+    Node *current;
 
-    int heapSize;
-    int originalSize;
+    int count;
+    int index;
 
-    if (deque == NULL || deque->size < 2) {
-        return;
+    if (deque == NULL || deque->front == NULL) {
+        return NULL;
     }
-
-    originalSize = deque->size;
 
     buildHeapTree(deque);
 
     heapRoot = deque->front;
-    buildMaxHeap(&heapRoot);
+    count = countDequeNodes(deque);
 
-    sortedFront = NULL;
-    sortedBack = NULL;
+    index = count / 2;
 
-    heapSize = deque->size;
+    while (index >= 1) {
+        current = getHeapNodeByIndex(heapRoot, index);
 
-    while (heapSize > 0) {
-        maxNode = heapRoot;
-
-        if (heapSize > 1) {
-            lastNode = getHeapNodeByIndex(heapRoot, heapSize - 1);
-            lastParent = lastNode->heapParent;
-
-            if (lastParent->heapLeft == lastNode) {
-                lastParent->heapLeft = NULL;
-            } else {
-                lastParent->heapRight = NULL;
-            }
-
-            lastNode->heapParent = NULL;
-            lastNode->heapLeft = maxNode->heapLeft;
-            lastNode->heapRight = maxNode->heapRight;
-
-            if (lastNode->heapLeft != NULL) {
-                lastNode->heapLeft->heapParent = lastNode;
-            }
-
-            if (lastNode->heapRight != NULL) {
-                lastNode->heapRight->heapParent = lastNode;
-            }
-
-            heapRoot = lastNode;
-        } else {
-            heapRoot = NULL;
+        if (current != NULL) {
+            heapRoot = heapifyDown(heapRoot, current);
         }
 
-        maxNode->heapParent = NULL;
-        maxNode->heapLeft = NULL;
-        maxNode->heapRight = NULL;
-
-        if (maxNode->prev != NULL) {
-            maxNode->prev->next = maxNode->next;
-        } else {
-            deque->front = maxNode->next;
-        }
-
-        if (maxNode->next != NULL) {
-            maxNode->next->prev = maxNode->prev;
-        } else {
-            deque->back = maxNode->prev;
-        }
-
-        deque->size--;
-
-        maxNode->prev = NULL;
-        maxNode->next = sortedFront;
-
-        if (sortedFront != NULL) {
-            sortedFront->prev = maxNode;
-        } else {
-            sortedBack = maxNode;
-        }
-
-        sortedFront = maxNode;
-
-        heapSize--;
-
-        if (heapSize > 0) {
-            heapifyDown(&heapRoot, heapRoot);
-        }
+        index--;
     }
 
-    deque->front = sortedFront;
-    deque->back = sortedBack;
-    deque->size = originalSize;
+    return heapRoot;
+}
+
+void heapSort(Deque *deque) {
+    Deque sortedDeque;
+
+    Node *heapRoot;
+    Node *maxNode;
+    Node *lastNode;
+    Node *lastParent;
+
+    Node *oldLeft;
+    Node *oldRight;
+
+    int count;
+
+    if (deque == NULL || deque->front == NULL) {
+        return;
+    }
+
+    initializeDeque(&sortedDeque);
+
+    count = countDequeNodes(deque);
+    heapRoot = buildMaxHeap(deque);
+
+    while (count > 0) {
+        maxNode = heapRoot;
+
+        if (count == 1) {
+            detachNode(deque, maxNode);
+
+            maxNode->heapLeft = NULL;
+            maxNode->heapRight = NULL;
+            maxNode->heapParent = NULL;
+
+            putFrontNode(&sortedDeque, maxNode);
+            break;
+        }
+
+        lastNode = getHeapNodeByIndex(heapRoot, count);
+        lastParent = lastNode->heapParent;
+
+        oldLeft = heapRoot->heapLeft;
+        oldRight = heapRoot->heapRight;
+
+        if (lastParent->heapLeft == lastNode) {
+            lastParent->heapLeft = NULL;
+        } else if (lastParent->heapRight == lastNode) {
+            lastParent->heapRight = NULL;
+        }
+
+        lastNode->heapParent = NULL;
+        lastNode->heapLeft = oldLeft;
+        lastNode->heapRight = oldRight;
+
+        if (lastNode->heapLeft == lastNode) {
+            lastNode->heapLeft = NULL;
+        }
+
+        if (lastNode->heapRight == lastNode) {
+            lastNode->heapRight = NULL;
+        }
+
+        if (lastNode->heapLeft != NULL) {
+            lastNode->heapLeft->heapParent = lastNode;
+        }
+
+        if (lastNode->heapRight != NULL) {
+            lastNode->heapRight->heapParent = lastNode;
+        }
+
+        maxNode->heapLeft = NULL;
+        maxNode->heapRight = NULL;
+        maxNode->heapParent = NULL;
+
+        detachNode(deque, maxNode);
+
+        heapRoot = lastNode;
+        heapRoot = heapifyDown(heapRoot, heapRoot);
+
+        putFrontNode(&sortedDeque, maxNode);
+
+        count--;
+    }
+
+    *deque = sortedDeque;
 }

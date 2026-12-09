@@ -52,7 +52,7 @@ int readDequeFromConsole(Deque *deque) {
 
     int ch;
 
-    if (deque == NULL || deque->size != 0) {
+    if (deque == NULL || deque->front != NULL) {
         return 0;
     }
 
@@ -136,7 +136,7 @@ int readDequeFromConsole(Deque *deque) {
 
     free(input);
 
-    if (deque->size == 0) {
+    if (deque->front == NULL) {
         return 0;
     }
 
