@@ -1,24 +1,21 @@
-CC = gcc
-CFLAGS = -Wall -Wextra -std=c11
-TARGET = laba3.exe
-OBJECTS = main.o deque.o sort.o io.o benchmark.o
+.PHONY: all
 
-all: $(TARGET)
+all: laba3.exe
 
-$(TARGET): $(OBJECTS)
-	$(CC) $(OBJECTS) -o $(TARGET)
+laba3.exe: main.o deque.o sort.o io.o benchmark.o
+	gcc main.o deque.o sort.o io.o benchmark.o -o laba3.exe
 
-main.o: main.c deque.h sort.h
-	$(CC) $(CFLAGS) -c main.c -o main.o
+main.o: main.c deque.h sort.h io.h benchmark.h
+	gcc -c main.c -o main.o
 
 deque.o: deque.c deque.h
-	$(CC) $(CFLAGS) -c deque.c -o deque.o
+	gcc -c deque.c -o deque.o
 
 sort.o: sort.c sort.h deque.h
-	$(CC) $(CFLAGS) -c sort.c -o sort.o
+	gcc -c sort.c -o sort.o
 
 io.o: io.c io.h deque.h
-	$(CC) $(CFLAGS) -c io.c -o io.o
+	gcc -c io.c -o io.o
 
-benchmark.o: benchmark.c benchmark.h deque.c deque.h
-	$(CC) $(CFLAGS) -c benchmark.c -o benchmark.o
+benchmark.o: benchmark.c benchmark.h deque.h sort.h
+	gcc -c benchmark.c -o benchmark.o

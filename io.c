@@ -2,7 +2,6 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdint.h>
 #include <limits.h>
 #include <errno.h>
 #include <ctype.h>
@@ -47,8 +46,8 @@ int readDequeFromConsole(Deque *deque) {
     char *end;
     long number;
 
-    size_t capacity = INITIAL_INPUT_CAPACITY;
-    size_t length = 0;
+    int capacity = INITIAL_INPUT_CAPACITY;
+    int length = 0;
 
     int ch;
 
@@ -66,7 +65,7 @@ int readDequeFromConsole(Deque *deque) {
 
     while ((ch = getchar()) != '\n' && ch != EOF) {
         if (length >= capacity - 1) {
-            if (capacity > SIZE_MAX / 2) {
+            if (capacity > INT_MAX / 2) {
                 free(input);
                 return 0;
             }
