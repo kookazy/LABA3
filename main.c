@@ -5,6 +5,7 @@
 #include "deque.h"
 #include "sort.h"
 #include "io.h"
+#include "benchmark.h"
 
 int main(int argc, char *argv[]) {
     setlocale(LC_ALL, "Russian");
@@ -112,5 +113,12 @@ int main(int argc, char *argv[]) {
         printf("\n");
     }
 
+    printf("\nЗапуск тестирования производительности...\n");
+
+    if (!runBenchmark()) {
+        printf("Ошибка тестирования производительности.\n");
+        return 1;
+    }
+    
     return 0;
 }

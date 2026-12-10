@@ -9,4 +9,6 @@ add_executable(LABA3 main.c
         sort.h
         sort.c
         io.c
-        io.h)
+        io.h
+        benchmark.h
+        benchmark.c)
