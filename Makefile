@@ -17,5 +17,5 @@ sort.o: sort.c sort.h deque.h
 io.o: io.c io.h deque.h
 	gcc -c io.c -o io.o
 
-benchmark.o: benchmark.c benchmark.h deque.h sort.h
+benchmark.o: benchmark.c benchmark.h deque.h sort.h io.h
 	gcc -c benchmark.c -o benchmark.o

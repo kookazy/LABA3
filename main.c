@@ -1,101 +1,184 @@
 #include <locale.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-#include "deque.h"
-#include "sort.h"
-#include "io.h"
 #include "benchmark.h"
+#include "deque.h"
+#include "io.h"
+#include "sort.h"
 
 int main(int argc, char *argv[]) {
-    setlocale(LC_ALL, "Russian");
-
-    char *fileName = "results.txt";
-    int repeat = 0;
+    char *fileName;
+    int repeat;
     int answer;
     int character;
+    char *originalText;
+    char *bubbleText;
+    char *heapText;
+    Deque *originalDeque;
+    Deque *bubbleDeque;
+    Deque *heapDeque;
+
+    setlocale(LC_ALL, "Russian");
+
+    fileName = "results.txt";
+    repeat = 0;
 
     if (argc == 1) {
         repeat = 1;
     } else if (argc == 3 && strcmp(argv[1], "--file") == 0) {
         fileName = argv[2];
     } else {
-        printf("Использование: %s [--file fileName]\n", argv[0]);
+        printf("Использование: %s [--file имя_файла]\n", argv[0]);
         return 1;
     }
 
     while (1) {
-        Deque bubbleDeque;
-        Deque heapDeque;
+        originalDeque = NULL;
+        bubbleDeque = NULL;
+        heapDeque = NULL;
+        originalText = NULL;
+        bubbleText = NULL;
+        heapText = NULL;
 
-        Node *current;
+        if (!initializeDeque(&originalDeque) ||
+            !initializeDeque(&bubbleDeque) ||
+            !initializeDeque(&heapDeque)) {
+            printf("Ошибка создания дека.\n");
 
-        initializeDeque(&bubbleDeque);
-        initializeDeque(&heapDeque);
-
-        if (!readDequeFromConsole(&bubbleDeque)) {
-            printf("Ошибка ввода последовательности.\n");
-            clearDeque(&bubbleDeque);
-            clearDeque(&heapDeque);
-            return 1;
-        }
-
-        current = bubbleDeque.front;
-
-        while (current != NULL) {
-            if (!pushBack(&heapDeque, current->value)) {
-                printf("Ошибка копирования последовательности.\n");
-                clearDeque(&bubbleDeque);
-                clearDeque(&heapDeque);
-                return 1;
+            if (originalDeque != NULL) {
+                destroyDeque(&originalDeque);
             }
 
-            current = current->next;
+            if (bubbleDeque != NULL) {
+                destroyDeque(&bubbleDeque);
+            }
+
+            if (heapDeque != NULL) {
+                destroyDeque(&heapDeque);
+            }
+
+            return 1;
         }
 
-        printf("Исходная последовательность:\n");
-        printDeque(&bubbleDeque);
+        if (!readDequeFromConsole(originalDeque)) {
+            printf("Ошибка ввода последовательности.\n");
+            destroyDeque(&originalDeque);
+            destroyDeque(&bubbleDeque);
+            destroyDeque(&heapDeque);
+            return 1;
+        }
 
-        printf("Имя файла: %s\n", fileName);
+        if (!copyDeque(originalDeque, bubbleDeque) ||
+            !copyDeque(originalDeque, heapDeque)) {
+            printf("Ошибка копирования последовательности.\n");
+            destroyDeque(&originalDeque);
+            destroyDeque(&bubbleDeque);
+            destroyDeque(&heapDeque);
+            return 1;
+        }
 
-        if (!writeDequeToFile(fileName, "Исходная последовательность:",
-                              &bubbleDeque, "w")) {
+        originalText = dequeToString(originalDeque);
+
+        if (originalText == NULL) {
+            printf("Ошибка преобразования исходной последовательности в строку.\n");
+            destroyDeque(&originalDeque);
+            destroyDeque(&bubbleDeque);
+            destroyDeque(&heapDeque);
+            return 1;
+        }
+
+        printf("Исходная последовательность:\n%s\n", originalText);
+
+        if (!writeTextToFile(fileName, "Исходная последовательность:",
+                             originalText, "w")) {
             printf("Ошибка записи исходной последовательности.\n");
-            clearDeque(&bubbleDeque);
-            clearDeque(&heapDeque);
+            free(originalText);
+            destroyDeque(&originalDeque);
+            destroyDeque(&bubbleDeque);
+            destroyDeque(&heapDeque);
             return 1;
         }
 
-        bubbleSort(&bubbleDeque);
+        if (!bubbleSort(bubbleDeque)) {
+            printf("Ошибка Bubble Sort.\n");
+            free(originalText);
+            destroyDeque(&originalDeque);
+            destroyDeque(&bubbleDeque);
+            destroyDeque(&heapDeque);
+            return 1;
+        }
 
-        printf("Результат Bubble Sort:\n");
-        printDeque(&bubbleDeque);
+        bubbleText = dequeToString(bubbleDeque);
 
-        if (!writeDequeToFile(fileName, "Результат Bubble Sort:",
-                              &bubbleDeque, "a")) {
+        if (bubbleText == NULL) {
+            printf("Ошибка преобразования результата Bubble Sort в строку.\n");
+            free(originalText);
+            destroyDeque(&originalDeque);
+            destroyDeque(&bubbleDeque);
+            destroyDeque(&heapDeque);
+            return 1;
+        }
+
+        printf("Результат Bubble Sort:\n%s\n", bubbleText);
+
+        if (!writeTextToFile(fileName, "Результат Bubble Sort:",
+                             bubbleText, "a")) {
             printf("Ошибка записи результата Bubble Sort.\n");
-            clearDeque(&bubbleDeque);
-            clearDeque(&heapDeque);
+            free(originalText);
+            free(bubbleText);
+            destroyDeque(&originalDeque);
+            destroyDeque(&bubbleDeque);
+            destroyDeque(&heapDeque);
             return 1;
         }
 
-        heapSort(&heapDeque);
+        if (!heapSort(heapDeque)) {
+            printf("Ошибка Heap Sort.\n");
+            free(originalText);
+            free(bubbleText);
+            destroyDeque(&originalDeque);
+            destroyDeque(&bubbleDeque);
+            destroyDeque(&heapDeque);
+            return 1;
+        }
 
-        printf("Результат Heap Sort:\n");
-        printDeque(&heapDeque);
+        heapText = dequeToString(heapDeque);
 
-        if (!writeDequeToFile(fileName, "Результат Heap Sort:",
-                              &heapDeque, "a")) {
+        if (heapText == NULL) {
+            printf("Ошибка преобразования результата Heap Sort в строку.\n");
+            free(originalText);
+            free(bubbleText);
+            destroyDeque(&originalDeque);
+            destroyDeque(&bubbleDeque);
+            destroyDeque(&heapDeque);
+            return 1;
+        }
+
+        printf("Результат Heap Sort:\n%s\n", heapText);
+
+        if (!writeTextToFile(fileName, "Результат Heap Sort:",
+                             heapText, "a")) {
             printf("Ошибка записи результата Heap Sort.\n");
-            clearDeque(&bubbleDeque);
-            clearDeque(&heapDeque);
+            free(originalText);
+            free(bubbleText);
+            free(heapText);
+            destroyDeque(&originalDeque);
+            destroyDeque(&bubbleDeque);
+            destroyDeque(&heapDeque);
             return 1;
         }
-
-        clearDeque(&bubbleDeque);
-        clearDeque(&heapDeque);
 
         printf("Результаты сохранены в файл %s\n", fileName);
+
+        free(originalText);
+        free(bubbleText);
+        free(heapText);
+
+        destroyDeque(&originalDeque);
+        destroyDeque(&bubbleDeque);
+        destroyDeque(&heapDeque);
 
         if (repeat == 0) {
             break;
@@ -119,6 +202,6 @@ int main(int argc, char *argv[]) {
         printf("Ошибка тестирования производительности.\n");
         return 1;
     }
-    
+
     return 0;
 }

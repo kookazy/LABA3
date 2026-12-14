@@ -4,7 +4,7 @@
 #include "deque.h"
 
 int readDequeFromConsole(Deque *deque);
-int writeDequeToFile(char *fileName, char *title, Deque *deque, char *mode);
+int loadDequeFromFile(char *fileName, Deque *deque);
+int writeTextToFile(char *fileName, char *title, char *text, char *mode);
 
 #endif
-

@@ -3,21 +3,19 @@
 
 typedef struct Node {
     int value;
-
     struct Node *next;
     struct Node *prev;
-
-    struct Node *heapLeft;
-    struct Node *heapRight;
-    struct Node *heapParent;
 } Node;
 
-typedef struct {
+typedef struct Deque {
     Node *front;
     Node *back;
+    int count;
 } Deque;
 
-void initializeDeque(Deque *deque);
+int initializeDeque(Deque **deque);
+int destroyDeque(Deque **deque);
+int clearDeque(Deque *deque);
 
 int pushFront(Deque *deque, int value);
 int pushBack(Deque *deque, int value);
@@ -25,7 +23,11 @@ int pushBack(Deque *deque, int value);
 int popFront(Deque *deque, int *value);
 int popBack(Deque *deque, int *value);
 
-void printDeque(Deque *deque);
-void clearDeque(Deque *deque);
+int isDequeEmpty(Deque *deque);
+int getDequeCount(Deque *deque);
+int copyDeque(Deque *source, Deque *destination);
+int swapDequeContents(Deque *first, Deque *second);
+
+char *dequeToString(Deque *deque);
 
 #endif

@@ -1,18 +1,173 @@
 #include "io.h"
 
-#include <stdio.h>
-#include <stdlib.h>
 #include <limits.h>
-#include <errno.h>
-#include <ctype.h>
+#include <stdio.h>
 
-#define INITIAL_INPUT_CAPACITY 16
+int readDequeFromConsole(Deque *deque) {
+    int character;
+    int sign;
+    int hasNumber;
+    int hasDigit;
+    int digit;
+    int value;
+    long long number;
+    long long limit;
 
-int writeDequeToFile(char *fileName, char *title, Deque *deque, char *mode) {
+    if (deque == NULL || isDequeEmpty(deque) != 1) {
+        return 0;
+    }
+
+    printf("¬ведите целые числа через пробел и нажмите Enter:\n");
+
+    sign = 1;
+    hasNumber = 0;
+    hasDigit = 0;
+    number = 0;
+    limit = INT_MAX;
+
+    while (1) {
+        character = getchar();
+
+        if (character == '\n') {
+            break;
+        }
+
+        if (character == ' ' || character == '\t' || character == '\r') {
+            if (hasNumber == 1) {
+                if (hasDigit == 0) {
+                    clearDeque(deque);
+                    return 0;
+                }
+
+                if (sign < 0) {
+                    value = (int)(-number);
+                } else {
+                    value = (int)number;
+                }
+
+                if (!pushBack(deque, value)) {
+                    clearDeque(deque);
+                    return 0;
+                }
+
+                sign = 1;
+                hasNumber = 0;
+                hasDigit = 0;
+                number = 0;
+                limit = INT_MAX;
+            }
+
+            continue;
+        }
+
+        if ((character == '-' || character == '+') && hasNumber == 0) {
+            hasNumber = 1;
+
+            if (character == '-') {
+                sign = -1;
+                limit = -(long long)INT_MIN;
+            } else {
+                sign = 1;
+                limit = INT_MAX;
+            }
+
+            continue;
+        }
+
+        if (character >= '0' && character <= '9') {
+            if (hasNumber == 0) {
+                hasNumber = 1;
+                sign = 1;
+                limit = INT_MAX;
+            }
+
+            digit = character - '0';
+
+            if (number > (limit - digit) / 10) {
+                clearDeque(deque);
+                return 0;
+            }
+
+            number = number * 10 + digit;
+            hasDigit = 1;
+            continue;
+        }
+
+        clearDeque(deque);
+        return 0;
+    }
+
+    if (hasNumber == 1) {
+        if (hasDigit == 0) {
+            clearDeque(deque);
+            return 0;
+        }
+
+        if (sign < 0) {
+            value = (int)(-number);
+        } else {
+            value = (int)number;
+        }
+
+        if (!pushBack(deque, value)) {
+            clearDeque(deque);
+            return 0;
+        }
+    }
+
+    if (isDequeEmpty(deque) != 0) {
+        clearDeque(deque);
+        return 0;
+    }
+
+    return 1;
+}
+
+int loadDequeFromFile(char *fileName, Deque *deque) {
     FILE *file;
-    Node *current;
+    long long number;
 
-    if (fileName == NULL || title == NULL || deque == NULL || mode == NULL) {
+    if (fileName == NULL || deque == NULL || isDequeEmpty(deque) != 1) {
+        return 0;
+    }
+
+    file = fopen(fileName, "r");
+
+    if (file == NULL) {
+        return 0;
+    }
+
+    while (fscanf(file, "%lld", &number) == 1) {
+        if (number > INT_MAX || number < INT_MIN) {
+            fclose(file);
+            clearDeque(deque);
+            return 0;
+        }
+
+        if (!pushBack(deque, (int)number)) {
+            fclose(file);
+            clearDeque(deque);
+            return 0;
+        }
+    }
+
+    if (fclose(file) != 0) {
+        clearDeque(deque);
+        return 0;
+    }
+
+    if (isDequeEmpty(deque) != 0) {
+        clearDeque(deque);
+        return 0;
+    }
+
+    return 1;
+}
+
+int writeTextToFile(char *fileName, char *title, char *text, char *mode) {
+    FILE *file;
+
+    if (fileName == NULL || title == NULL || text == NULL || mode == NULL) {
         return 0;
     }
 
@@ -22,120 +177,12 @@ int writeDequeToFile(char *fileName, char *title, Deque *deque, char *mode) {
         return 0;
     }
 
-    fprintf(file, "%s\n", title);
-    current = deque->front;
-
-    while (current != NULL) {
-        fprintf(file, "%d ", current->value);
-        current = current->next;
+    if (fprintf(file, "%s\n%s\n", title, text) < 0) {
+        fclose(file);
+        return 0;
     }
-    fprintf(file, "\n");
 
     if (fclose(file) != 0) {
-        return 0;
-    }
-
-    return 1;
-}
-
-int readDequeFromConsole(Deque *deque) {
-    char *input;
-    char *temp;
-
-    char *current;
-    char *end;
-    long number;
-
-    int capacity = INITIAL_INPUT_CAPACITY;
-    int length = 0;
-
-    int ch;
-
-    if (deque == NULL || deque->front != NULL) {
-        return 0;
-    }
-
-    input = malloc(capacity);
-
-    if (input == NULL) {
-        return 0;
-    }
-
-    printf("¬ведите числа через пробел:\n");
-
-    while ((ch = getchar()) != '\n' && ch != EOF) {
-        if (length >= capacity - 1) {
-            if (capacity > INT_MAX / 2) {
-                free(input);
-                return 0;
-            }
-
-            capacity *= 2;
-
-            temp = realloc(input, capacity);
-
-            if (temp == NULL) {
-                free(input);
-                return 0;
-            }
-
-            input = temp;
-        }
-
-        input[length] = (char)ch;
-        length++;
-    }
-
-    if (ch == EOF && ferror(stdin)) {
-        free(input);
-        return 0;
-    }
-
-    input[length] = '\0';
-    current = input;
-
-    while (*current != '\0') {
-        while (isspace((unsigned char)*current)) {
-            current++;
-        }
-
-        if (*current == '\0') {
-            break;
-        }
-
-        errno = 0;
-        number = strtol(current, &end, 10);
-
-        if (end == current) {
-            free(input);
-            clearDeque(deque);
-            return 0;
-        }
-
-        if (errno == ERANGE || number > INT_MAX || number < INT_MIN) {
-            free(input);
-            clearDeque(deque);
-            return 0;
-        }
-
-        if (*end != '\0' && !isspace((unsigned char)*end)) {
-            free(input);
-            clearDeque(deque);
-            return 0;
-        }
-
-        if (!pushBack(deque, (int)number)) {
-            free(input);
-            clearDeque(deque);
-            return 0;
-        }
-
-        current = end;
-    }
-
-    free(input);
-
-    if (deque->front == NULL) {
         return 0;
     }
 

@@ -1,91 +1,27 @@
 #include "benchmark.h"
 
 #include "deque.h"
+#include "io.h"
 #include "sort.h"
 
 #include <stdio.h>
 #include <time.h>
 
-#define TEST_REPETITIONS 10
-
-int loadDequeFromFile(const char *fileName, Deque *deque) {
-    FILE *file;
-    int value;
-    int result;
-
-    if (fileName == NULL || deque == NULL) {
-        return 0;
-    }
-
-    initializeDeque(deque);
-
-    file = fopen(fileName, "r");
-
-    if (file == NULL) {
-        return 0;
-    }
-
-    while ((result = fscanf(file, "%d", &value)) == 1) {
-        if (pushBack(deque, value) == 0) {
-            fclose(file);
-            clearDeque(deque);
-            return 0;
-        }
-    }
-
-    if (result != EOF || ferror(file)) {
-        fclose(file);
-        clearDeque(deque);
-        return 0;
-    }
-
-    if (fclose(file) != 0) {
-        clearDeque(deque);
-        return 0;
-    }
-
-    if (deque->front == NULL) {
-        return 0;
-    }
-
-    return 1;
-}
-
-int copyDeque(Deque *source, Deque *destination) {
-    Node *current;
-
-    if (source == NULL || destination == NULL) {
-        return 0;
-    }
-
-    initializeDeque(destination);
-
-    current = source->front;
-
-    while (current != NULL) {
-        if (pushBack(destination, current->value) == 0) {
-            clearDeque(destination);
-            return 0;
-        }
-
-        current = current->next;
-    }
-
-    return 1;
-}
+#define TEST_REPETITIONS 3
 
 int runBenchmark(void) {
     FILE *resultFile;
     char fileName[64];
-
     int count;
     int repetition;
-
     double bubbleTotal;
     double heapTotal;
-
+    double bubbleTime;
+    double heapTime;
     clock_t startTime;
     clock_t endTime;
+    Deque *bubbleDeque;
+    Deque *heapDeque;
 
     resultFile = fopen("benchmark.csv", "w");
 
@@ -94,101 +30,107 @@ int runBenchmark(void) {
         return 0;
     }
 
-    fprintf(resultFile, "Elements;BubbleSort;HeapSort\n");
+    if (fprintf(resultFile, "Elements;BubbleSort;HeapSort\n") < 0) {
+        fclose(resultFile);
+        return 0;
+    }
 
     printf("\nТестирование по подготовленным файлам:\n");
-    printf("Файл       | Элементы | Bubble Sort | Heap Sort\n");
+    printf("Элементы | Bubble Sort | Heap Sort\n");
 
     count = 1000;
 
     while (count <= 6000) {
-        snprintf(fileName, sizeof(fileName),
-                 "tests/data_%d.txt", count);
+        snprintf(fileName, 64, "tests/data_%d.txt", count);
 
         bubbleTotal = 0.0;
         heapTotal = 0.0;
-
         repetition = 0;
 
         while (repetition < TEST_REPETITIONS) {
-            Deque bubbleDeque;
-            Deque heapDeque;
+            bubbleDeque = NULL;
+            heapDeque = NULL;
 
-            initializeDeque(&bubbleDeque);
-            initializeDeque(&heapDeque);
+            if (!initializeDeque(&bubbleDeque) || !initializeDeque(&heapDeque)) {
+                if (bubbleDeque != NULL) {
+                    destroyDeque(&bubbleDeque);
+                }
 
-            if (loadDequeFromFile(fileName, &bubbleDeque) == 0) {
+                if (heapDeque != NULL) {
+                    destroyDeque(&heapDeque);
+                }
+
+                fclose(resultFile);
+                return 0;
+            }
+
+            if (!loadDequeFromFile(fileName, bubbleDeque) ||
+                !loadDequeFromFile(fileName, heapDeque)) {
                 printf("Не удалось прочитать файл %s.\n", fileName);
-
-                clearDeque(&bubbleDeque);
-                clearDeque(&heapDeque);
+                destroyDeque(&bubbleDeque);
+                destroyDeque(&heapDeque);
                 fclose(resultFile);
-
-                return 0;
-            }
-
-            if (copyDeque(&bubbleDeque, &heapDeque) == 0) {
-                printf("Не удалось скопировать данные.\n");
-
-                clearDeque(&bubbleDeque);
-                clearDeque(&heapDeque);
-                fclose(resultFile);
-
                 return 0;
             }
 
             startTime = clock();
 
-            if (startTime == (clock_t) -1) {
-                clearDeque(&bubbleDeque);
-                clearDeque(&heapDeque);
+            if (startTime == (clock_t)-1) {
+                destroyDeque(&bubbleDeque);
+                destroyDeque(&heapDeque);
                 fclose(resultFile);
-
                 return 0;
             }
 
-            bubbleSort(&bubbleDeque);
+            if (!bubbleSort(bubbleDeque)) {
+                destroyDeque(&bubbleDeque);
+                destroyDeque(&heapDeque);
+                fclose(resultFile);
+                return 0;
+            }
 
             endTime = clock();
 
-            if (endTime == (clock_t) -1) {
-                clearDeque(&bubbleDeque);
-                clearDeque(&heapDeque);
+            if (endTime == (clock_t)-1) {
+                destroyDeque(&bubbleDeque);
+                destroyDeque(&heapDeque);
                 fclose(resultFile);
-
                 return 0;
             }
 
-            bubbleTotal +=
-                    (double) (endTime - startTime) / CLOCKS_PER_SEC;
+            bubbleTime = (double)(endTime - startTime) / CLOCKS_PER_SEC;
+            bubbleTotal += bubbleTime;
 
             startTime = clock();
 
-            if (startTime == (clock_t) -1) {
-                clearDeque(&bubbleDeque);
-                clearDeque(&heapDeque);
+            if (startTime == (clock_t)-1) {
+                destroyDeque(&bubbleDeque);
+                destroyDeque(&heapDeque);
                 fclose(resultFile);
-
                 return 0;
             }
 
-            heapSort(&heapDeque);
+            if (!heapSort(heapDeque)) {
+                destroyDeque(&bubbleDeque);
+                destroyDeque(&heapDeque);
+                fclose(resultFile);
+                return 0;
+            }
 
             endTime = clock();
 
-            if (endTime == (clock_t) -1) {
-                clearDeque(&bubbleDeque);
-                clearDeque(&heapDeque);
+            if (endTime == (clock_t)-1) {
+                destroyDeque(&bubbleDeque);
+                destroyDeque(&heapDeque);
                 fclose(resultFile);
-
                 return 0;
             }
 
-            heapTotal +=
-                    (double) (endTime - startTime) / CLOCKS_PER_SEC;
+            heapTime = (double)(endTime - startTime) / CLOCKS_PER_SEC;
+            heapTotal += heapTime;
 
-            clearDeque(&bubbleDeque);
-            clearDeque(&heapDeque);
+            destroyDeque(&bubbleDeque);
+            destroyDeque(&heapDeque);
 
             repetition++;
         }
@@ -196,11 +138,13 @@ int runBenchmark(void) {
         bubbleTotal = bubbleTotal / TEST_REPETITIONS;
         heapTotal = heapTotal / TEST_REPETITIONS;
 
-        fprintf(resultFile, "%d;%.6f;%.6f\n",
-                count, bubbleTotal, heapTotal);
+        if (fprintf(resultFile, "%d;%.6f;%.6f\n", count,
+                    bubbleTotal, heapTotal) < 0) {
+            fclose(resultFile);
+            return 0;
+        }
 
-        printf("%-10s | %8d | %11.6f | %9.6f\n",
-               fileName, count, bubbleTotal, heapTotal);
+        printf("%8d | %11.6f | %9.6f\n", count, bubbleTotal, heapTotal);
 
         count += 1000;
     }
