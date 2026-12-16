@@ -29,7 +29,6 @@ int main(int argc, char *argv[]) {
     }
 
     while (choice != 0) {
-
         if (choice == 1) {
             error = 0;
 

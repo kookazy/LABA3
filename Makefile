@@ -1,4 +1,4 @@
-.PHONY: all
+.PHONY: all run
 
 all: laba3.exe
 
@@ -19,3 +19,6 @@ io.o: io.c io.h deque.h
 
 benchmark.o: benchmark.c benchmark.h deque.h sort.h io.h
 	gcc -c benchmark.c -o benchmark.o
+
+run: laba3.exe
+	.\laba3.exe
