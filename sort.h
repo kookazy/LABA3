@@ -3,44 +3,17 @@
 
 #include "deque.h"
 
-typedef struct HeapNode {
-    int value;
-
-    struct HeapNode *left;
-    struct HeapNode *right;
-    struct HeapNode *parent;
-
-    struct HeapNode *queueNext;
-    struct HeapNode *previousInserted;
-
-} HeapNode;
-
-
-typedef struct Heap {
-    HeapNode *root;
-
-    HeapNode *parentsFront;
-    HeapNode *parentsBack;
-
-    HeapNode *lastNode;
-
-} Heap;
-
-
 int bubbleSort(Deque *deque);
-
 int heapSort(Deque *deque);
 
-int insertHeapValue(Heap *heap, int value);
+void clearDequeElements(Deque *deque);
 
-void clearHeapQueue(Heap *heap);
+int getElementCount(Deque *deque, int *elementCount);
 
-void heapifyDown(HeapNode *node);
+int getDequeValue(Deque *deque, int elementCount, int position, int *value);
 
-void buildMaxHeap(HeapNode *node);
+int setDequeValue(Deque *deque, int elementCount, int position, int newValue);
 
-int extractMax(Heap *heap, int *value);
-
-void destroyHeap(HeapNode **root);
+int heapifyDown(Deque *deque, int elementCount, int heapSize, int rootPosition);
 
 #endif

@@ -1,30 +1,72 @@
 #include "benchmark.h"
 
-#include "deque.h"
 #include "io.h"
 #include "sort.h"
 
-#include <stdio.h>
 #include <time.h>
 
 #define TEST_REPETITIONS 3
-#define MAX_DEQUES_COUNT 500
 
+void clearBenchmarkDeque(Deque *deque) {
+    int value;
 
-void destroyBenchmarkDeques(Deque *deques[], int count) {
-    int i;
+    if (deque == NULL) {
+        return;
+    }
 
-    for (i = 0; i < count; i++) {
-        if (deques[i] != NULL) {
-            destroyDeque(&deques[i]);
-        }
+    while (popFront(deque, &value)) {
     }
 }
 
-int measureSortDeques(Deque *sourceDeque, int batchCount,
-                     int sortType, double *averageTime) {
-    Deque *testDeques[MAX_DEQUES_COUNT];
+int copyDequeForBenchmark(Deque *sourceDeque,
+                          Deque *destinationDeque) {
+    Deque temporaryDeque = {NULL, NULL};
 
+    int value;
+
+    if (sourceDeque == NULL ||
+        destinationDeque == NULL ||
+        sourceDeque == destinationDeque) {
+        return 0;
+    }
+
+    while (popFront(sourceDeque, &value)) {
+        if (!pushBack(&temporaryDeque, value)) {
+            clearBenchmarkDeque(&temporaryDeque);
+            clearBenchmarkDeque(sourceDeque);
+            clearBenchmarkDeque(destinationDeque);
+            return 0;
+        }
+
+        if (!pushBack(destinationDeque, value)) {
+            clearBenchmarkDeque(&temporaryDeque);
+            clearBenchmarkDeque(sourceDeque);
+            clearBenchmarkDeque(destinationDeque);
+            return 0;
+        }
+    }
+
+    while (popBack(&temporaryDeque, &value)) {
+        if (!pushFront(sourceDeque, value)) {
+            clearBenchmarkDeque(&temporaryDeque);
+            clearBenchmarkDeque(sourceDeque);
+            clearBenchmarkDeque(destinationDeque);
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+void destroyBenchmarkDeques(Deque deques[], int count) {
+    int i;
+
+    for (i = 0; i < count; i++) {
+        clearBenchmarkDeque(&deques[i]);
+    }
+}
+
+int measureSortDeques(Deque *sourceDeque, int batchCount, int sortType, double *averageTime) {
     int i;
 
     clock_t startTime;
@@ -32,33 +74,22 @@ int measureSortDeques(Deque *sourceDeque, int batchCount,
 
     double totalTime;
 
-
-    if (sourceDeque == NULL ||
-        averageTime == NULL ||
-        batchCount < 1 ||
-        batchCount > MAX_DEQUES_COUNT ||
-        (sortType != 1 && sortType != 2)) {
+    if (sourceDeque == NULL || averageTime == NULL || batchCount < 1 || (sortType != 1 && sortType != 2)) {
         return 0;
     }
 
-
-    for (i = 0; i < MAX_DEQUES_COUNT; i++) {
-        testDeques[i] = NULL;
-    }
-
+    Deque testDeques[batchCount];
 
     for (i = 0; i < batchCount; i++) {
-        if (!initializeDeque(&testDeques[i])) {
-            destroyBenchmarkDeques(testDeques, batchCount);
-            return 0;
-        }
+        testDeques[i] = (Deque){NULL, NULL};
+    }
 
-        if (!copyDeque(sourceDeque, testDeques[i])) {
+    for (i = 0; i < batchCount; i++) {
+        if (!copyDequeForBenchmark(sourceDeque, &testDeques[i])) {
             destroyBenchmarkDeques(testDeques, batchCount);
             return 0;
         }
     }
-
 
     startTime = clock();
 
@@ -67,21 +98,19 @@ int measureSortDeques(Deque *sourceDeque, int batchCount,
         return 0;
     }
 
-
     for (i = 0; i < batchCount; i++) {
         if (sortType == 1) {
-            if (!bubbleSort(testDeques[i])) {
+            if (!bubbleSort(&testDeques[i])) {
                 destroyBenchmarkDeques(testDeques, batchCount);
                 return 0;
             }
         } else {
-            if (!heapSort(testDeques[i])) {
+            if (!heapSort(&testDeques[i])) {
                 destroyBenchmarkDeques(testDeques, batchCount);
                 return 0;
             }
         }
     }
-
 
     endTime = clock();
 
@@ -90,20 +119,17 @@ int measureSortDeques(Deque *sourceDeque, int batchCount,
         return 0;
     }
 
-
     totalTime = (double) (endTime - startTime) / CLOCKS_PER_SEC;
 
     *averageTime = totalTime / batchCount;
-
 
     destroyBenchmarkDeques(testDeques, batchCount);
 
     return 1;
 }
 
-
 int runBenchmarkForSize(int count, char *fileName, FILE *resultFile, int batchCount) {
-    Deque *sourceDeque;
+    Deque sourceDeque = {NULL, NULL};
 
     int repetition;
 
@@ -113,36 +139,42 @@ int runBenchmarkForSize(int count, char *fileName, FILE *resultFile, int batchCo
     double bubbleTime;
     double heapTime;
 
-
-    sourceDeque = NULL;
-
-    if (!initializeDeque(&sourceDeque)) {
+    if (resultFile == NULL) {
         return 0;
     }
 
-
-    if (!loadDequeFromFile(fileName, sourceDeque)) {
+    if (!loadDequeFromFile(fileName, &sourceDeque)) {
         printf("Не удалось прочитать файл %s.\n", fileName);
-        destroyDeque(&sourceDeque);
+        clearBenchmarkDeque(&sourceDeque);
         return 0;
     }
-
 
     bubbleTotal = 0.0;
     heapTotal = 0.0;
 
     repetition = 0;
 
-
     while (repetition < TEST_REPETITIONS) {
-        if (!measureSortDeques(sourceDeque, batchCount,1, &bubbleTime)) {
-            destroyDeque(&sourceDeque);
-            return 0;
-        }
+        if (repetition % 2 == 0) {
+            if (!measureSortDeques(&sourceDeque, batchCount, 1, &bubbleTime)) {
+                clearBenchmarkDeque(&sourceDeque);
+                return 0;
+            }
 
-        if (!measureSortDeques(sourceDeque, batchCount,2, &heapTime)) {
-            destroyDeque(&sourceDeque);
-            return 0;
+            if (!measureSortDeques(&sourceDeque, batchCount, 2, &heapTime)) {
+                clearBenchmarkDeque(&sourceDeque);
+                return 0;
+            }
+        } else {
+            if (!measureSortDeques(&sourceDeque, batchCount, 2, &heapTime)) {
+                clearBenchmarkDeque(&sourceDeque);
+                return 0;
+            }
+
+            if (!measureSortDeques(&sourceDeque, batchCount, 1, &bubbleTime)) {
+                clearBenchmarkDeque(&sourceDeque);
+                return 0;
+            }
         }
 
         bubbleTotal += bubbleTime;
@@ -151,24 +183,21 @@ int runBenchmarkForSize(int count, char *fileName, FILE *resultFile, int batchCo
         repetition++;
     }
 
-
     bubbleTotal = bubbleTotal / TEST_REPETITIONS;
     heapTotal = heapTotal / TEST_REPETITIONS;
 
-
     if (fprintf(resultFile, "%d;%.9f;%.9f\n", count, bubbleTotal, heapTotal) < 0) {
-        destroyDeque(&sourceDeque);
+        clearBenchmarkDeque(&sourceDeque);
         return 0;
     }
 
+    printf("%6d | %12.9f | %12.9f\n",
+           count, bubbleTotal, heapTotal);
 
-    printf("%6d | %12.9f | %12.9f\n", count, bubbleTotal, heapTotal);
-
-    destroyDeque(&sourceDeque);
+    clearBenchmarkDeque(&sourceDeque);
 
     return 1;
 }
-
 
 int runBenchmark(void) {
     FILE *smallFile;
@@ -181,11 +210,9 @@ int runBenchmark(void) {
     int batchCount;
     int closeStatus;
 
-
     smallFile = NULL;
     mediumFile = NULL;
     largeFile = NULL;
-
 
     smallFile = fopen("benchmark_small.csv", "w");
 
@@ -194,14 +221,12 @@ int runBenchmark(void) {
         return 0;
     }
 
-
     mediumFile = fopen("benchmark_medium.csv", "w");
 
     if (mediumFile == NULL) {
         fclose(smallFile);
         return 0;
     }
-
 
     largeFile = fopen("benchmark_large.csv", "w");
 
@@ -211,9 +236,9 @@ int runBenchmark(void) {
         return 0;
     }
 
-    if (fprintf(smallFile, "Elements;BubbleSort;HeapSort\n") < 0 ||
-        fprintf(mediumFile, "Elements;BubbleSort;HeapSort\n") < 0 ||
-        fprintf(largeFile, "Elements;BubbleSort;HeapSort\n") < 0) {
+    if (fprintf(smallFile, "Elements;BubbleSort_seconds;HeapSort_seconds\n") < 0 ||
+        fprintf(mediumFile, "Elements;BubbleSort_seconds;HeapSort_seconds\n") < 0 ||
+        fprintf(largeFile, "Elements;BubbleSort_seconds;HeapSort_seconds\n") < 0) {
         fclose(smallFile);
         fclose(mediumFile);
         fclose(largeFile);
@@ -221,15 +246,13 @@ int runBenchmark(void) {
         return 0;
     }
 
-
     printf("\nТестирование малых объёмов:\n");
     printf("Elements | Bubble Sort  | Heap Sort\n");
 
     count = 1;
 
     while (count <= 100) {
-        snprintf(fileName, sizeof(fileName),"tests/data_%d.txt", count);
-
+        snprintf(fileName, sizeof(fileName), "tests/data_%d.txt", count);
 
         if (count <= 20) {
             batchCount = 500;
@@ -238,7 +261,6 @@ int runBenchmark(void) {
         } else {
             batchCount = 20;
         }
-
 
         if (!runBenchmarkForSize(count, fileName, smallFile, batchCount)) {
             fclose(smallFile);
@@ -250,83 +272,72 @@ int runBenchmark(void) {
         count++;
     }
 
-
     printf("\nТестирование средних объёмов:\n");
     printf("Elements | Bubble Sort  | Heap Sort\n");
 
-
     snprintf(fileName, sizeof(fileName), "tests/data_100.txt");
 
-    if (!runBenchmarkForSize(100, fileName, mediumFile, 50)) {
+    if (!runBenchmarkForSize(100, fileName, mediumFile, 10)) {
         fclose(smallFile);
         fclose(mediumFile);
         fclose(largeFile);
         return 0;
     }
-
 
     snprintf(fileName, sizeof(fileName), "tests/data_200.txt");
 
-    if (!runBenchmarkForSize(200, fileName, mediumFile, 20)) {
+    if (!runBenchmarkForSize(200, fileName, mediumFile, 5)) {
         fclose(smallFile);
         fclose(mediumFile);
         fclose(largeFile);
         return 0;
     }
-
 
     snprintf(fileName, sizeof(fileName), "tests/data_400.txt");
 
-    if (!runBenchmarkForSize(400, fileName, mediumFile, 10)) {
+    if (!runBenchmarkForSize(400, fileName, mediumFile, 2)) {
         fclose(smallFile);
         fclose(mediumFile);
         fclose(largeFile);
         return 0;
     }
-
 
     snprintf(fileName, sizeof(fileName), "tests/data_500.txt");
 
-    if (!runBenchmarkForSize(500, fileName, mediumFile, 10)) {
+    if (!runBenchmarkForSize(500, fileName, mediumFile, 1)) {
         fclose(smallFile);
         fclose(mediumFile);
         fclose(largeFile);
         return 0;
     }
-
 
     snprintf(fileName, sizeof(fileName), "tests/data_800.txt");
 
-    if (!runBenchmarkForSize(800, fileName, mediumFile, 5)) {
+    if (!runBenchmarkForSize(800, fileName, mediumFile, 1)) {
         fclose(smallFile);
         fclose(mediumFile);
         fclose(largeFile);
         return 0;
     }
-
 
     snprintf(fileName, sizeof(fileName), "tests/data_1000.txt");
 
-    if (!runBenchmarkForSize(1000, fileName, mediumFile, 5)) {
+    if (!runBenchmarkForSize(1000, fileName, mediumFile, 1)) {
         fclose(smallFile);
         fclose(mediumFile);
         fclose(largeFile);
         return 0;
     }
-
 
     printf("\nТестирование больших объёмов:\n");
     printf("Elements | Bubble Sort  | Heap Sort\n");
 
-
     count = 1000;
 
     while (count <= 6000) {
-        snprintf(fileName, sizeof(fileName),
-                 "tests/data_%d.txt", count);
+        snprintf(fileName, sizeof(fileName), "tests/data_%d.txt", count);
 
-        if (!runBenchmarkForSize(count, fileName,
-                                 largeFile, 1)) {
+        if (!runBenchmarkForSize(count, fileName, largeFile, 1)) {
             fclose(smallFile);
             fclose(mediumFile);
             fclose(largeFile);
@@ -335,7 +346,6 @@ int runBenchmark(void) {
 
         count += 1000;
     }
-
 
     closeStatus = 1;
 
@@ -355,8 +365,7 @@ int runBenchmark(void) {
         return 0;
     }
 
-
-    printf("\nРезультаты сохранены в файлы:\n");
+    printf("\nРезультаты сохранены:\n");
     printf("benchmark_small.csv\n");
     printf("benchmark_medium.csv\n");
     printf("benchmark_large.csv\n");
