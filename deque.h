@@ -24,9 +24,7 @@ int popFront(Deque *deque, int *value);
 int popBack(Deque *deque, int *value);
 
 int isDequeEmpty(Deque *deque);
-int getDequeCount(Deque *deque);
 int copyDeque(Deque *source, Deque *destination);
-int swapDequeContents(Deque *first, Deque *second);
 
 char *dequeToString(Deque *deque);
 

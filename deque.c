@@ -34,14 +34,6 @@ int isDequeEmpty(Deque *deque) {
     return 0;
 }
 
-int getDequeCount(Deque *deque) {
-    if (deque == NULL) {
-        return -1;
-    }
-
-    return deque->count;
-}
-
 int pushFront(Deque *deque, int value) {
     Node *newNode;
 
@@ -197,30 +189,6 @@ int copyDeque(Deque *source, Deque *destination) {
 
         current = current->next;
     }
-
-    return 1;
-}
-
-int swapDequeContents(Deque *first, Deque *second) {
-    Node *temporaryFront;
-    Node *temporaryBack;
-    int temporaryCount;
-
-    if (first == NULL || second == NULL || first == second) {
-        return 0;
-    }
-
-    temporaryFront = first->front;
-    temporaryBack = first->back;
-    temporaryCount = first->count;
-
-    first->front = second->front;
-    first->back = second->back;
-    first->count = second->count;
-
-    second->front = temporaryFront;
-    second->back = temporaryBack;
-    second->count = temporaryCount;
 
     return 1;
 }

@@ -1,27 +1,28 @@
 #include "sort.h"
 
-#include <limits.h>
 #include <stdlib.h>
 
 int bubbleSort(Deque *deque) {
     Deque *temporaryDeque;
-    int count;
-    int swapped;
-    int passes;
+
     int leftValue;
     int rightValue;
+
+    int swapped;
+    int emptyStatus;
+
 
     if (deque == NULL) {
         return 0;
     }
 
-    count = getDequeCount(deque);
+    emptyStatus = isDequeEmpty(deque);
 
-    if (count < 0) {
+    if (emptyStatus < 0) {
         return 0;
     }
 
-    if (count < 2) {
+    if (emptyStatus == 1) {
         return 1;
     }
 
@@ -32,9 +33,8 @@ int bubbleSort(Deque *deque) {
     }
 
     swapped = 1;
-    passes = 0;
 
-    while (swapped == 1 && passes < count - 1) {
+    while (swapped == 1) {
         swapped = 0;
 
         if (!popFront(deque, &leftValue)) {
@@ -42,7 +42,18 @@ int bubbleSort(Deque *deque) {
             return 0;
         }
 
-        while (isDequeEmpty(deque) == 0) {
+        while (1) {
+            emptyStatus = isDequeEmpty(deque);
+
+            if (emptyStatus < 0) {
+                destroyDeque(&temporaryDeque);
+                return 0;
+            }
+
+            if (emptyStatus == 1) {
+                break;
+            }
+
             if (!popFront(deque, &rightValue)) {
                 destroyDeque(&temporaryDeque);
                 return 0;
@@ -70,12 +81,17 @@ int bubbleSort(Deque *deque) {
             return 0;
         }
 
-        if (!swapDequeContents(deque, temporaryDeque)) {
-            destroyDeque(&temporaryDeque);
-            return 0;
-        }
+        while (isDequeEmpty(temporaryDeque) == 0) {
+            if (!popFront(temporaryDeque, &leftValue)) {
+                destroyDeque(&temporaryDeque);
+                return 0;
+            }
 
-        passes++;
+            if (!pushBack(deque, leftValue)) {
+                destroyDeque(&temporaryDeque);
+                return 0;
+            }
+        }
     }
 
     if (!destroyDeque(&temporaryDeque)) {
@@ -85,146 +101,263 @@ int bubbleSort(Deque *deque) {
     return 1;
 }
 
-HeapNode *getHeapNodeByIndex(HeapNode *root, int index) {
-    int bit;
+/* Добавление значения в полное бинарное дерево */
 
-    if (root == NULL || index < 1) {
-        return NULL;
-    }
-
-    bit = 1;
-
-    while (bit <= index / 2) {
-        bit = bit * 2;
-    }
-
-    bit = bit / 2;
-
-    while (bit > 0 && root != NULL) {
-        if ((index & bit) == 0) {
-            root = root->left;
-        } else {
-            root = root->right;
-        }
-
-        bit = bit / 2;
-    }
-
-    return root;
-}
-
-int insertHeapValue(HeapNode **root, int *count, int value) {
+int insertHeapValue(Heap *heap, int value) {
     HeapNode *newNode;
     HeapNode *parent;
-    int newIndex;
 
-    if (root == NULL || count == NULL || *count == INT_MAX) {
+
+    if (heap == NULL) {
         return 0;
     }
 
-    newIndex = *count + 1;
-
-    newNode = (HeapNode *)malloc(sizeof(HeapNode));
+    newNode = (HeapNode *) malloc(sizeof(HeapNode));
 
     if (newNode == NULL) {
         return 0;
     }
 
     newNode->value = value;
+
     newNode->left = NULL;
     newNode->right = NULL;
+    newNode->parent = NULL;
 
-    if (newIndex == 1) {
-        *root = newNode;
-        *count = 1;
+    newNode->queueNext = NULL;
+    newNode->previousInserted = NULL;
+
+
+    /* Первый узел становится корнем */
+
+    if (heap->root == NULL) {
+        heap->root = newNode;
+
+        heap->parentsFront = newNode;
+        heap->parentsBack = newNode;
+
+        heap->lastNode = newNode;
+
         return 1;
     }
 
-    parent = getHeapNodeByIndex(*root, newIndex / 2);
+
+    /* Берем первого родителя со свободным местом */
+
+    parent = heap->parentsFront;
 
     if (parent == NULL) {
         free(newNode);
         return 0;
     }
 
-    if (newIndex % 2 == 0) {
+    newNode->parent = parent;
+
+
+    /* Добавляем левого ребенка */
+
+    if (parent->left == NULL) {
         parent->left = newNode;
-    } else {
-        parent->right = newNode;
     }
 
-    *count = newIndex;
+    /* Если левый уже есть, добавляем правого */
+
+    else if (parent->right == NULL) {
+        parent->right = newNode;
+
+        heap->parentsFront = parent->queueNext;
+
+        parent->queueNext = NULL;
+
+        if (heap->parentsFront == NULL) {
+            heap->parentsBack = NULL;
+        }
+    } else {
+        free(newNode);
+        return 0;
+    }
+
+
+    /* Запоминаем предыдущий созданный узел */
+
+    newNode->previousInserted = heap->lastNode;
+
+
+    /* Добавляем новый узел в конец очереди */
+
+    if (heap->parentsBack == NULL) {
+        heap->parentsFront = newNode;
+        heap->parentsBack = newNode;
+    } else {
+        heap->parentsBack->queueNext = newNode;
+        heap->parentsBack = newNode;
+    }
+
+
+    heap->lastNode = newNode;
 
     return 1;
 }
 
-void heapifyDown(HeapNode *current) {
-    HeapNode *largest;
-    int temporaryValue;
+
+/* Удаляем очередь после построения дерева */
+
+void clearHeapQueue(Heap *heap) {
+    HeapNode *current;
+    HeapNode *next;
+
+
+    if (heap == NULL) {
+        return;
+    }
+
+    current = heap->parentsFront;
 
     while (current != NULL) {
-        largest = current;
+        next = current->queueNext;
 
-        if (current->left != NULL && current->left->value > largest->value) {
-            largest = current->left;
+        current->queueNext = NULL;
+
+        current = next;
+    }
+
+    heap->parentsFront = NULL;
+    heap->parentsBack = NULL;
+}
+
+
+/* Просеивание значения вниз */
+
+void heapifyDown(HeapNode *node) {
+    HeapNode *largest;
+
+    int temporaryValue;
+
+
+    while (node != NULL) {
+        largest = node;
+
+
+        if (node->left != NULL &&
+            node->left->value > largest->value) {
+            largest = node->left;
         }
 
-        if (current->right != NULL && current->right->value > largest->value) {
-            largest = current->right;
+
+        if (node->right != NULL &&
+            node->right->value > largest->value) {
+            largest = node->right;
         }
 
-        if (largest == current) {
+
+        if (largest == node) {
             break;
         }
 
-        temporaryValue = current->value;
-        current->value = largest->value;
+
+        temporaryValue = node->value;
+
+        node->value = largest->value;
+
         largest->value = temporaryValue;
 
-        current = largest;
+
+        node = largest;
     }
 }
 
-int extractMax(HeapNode **root, int *count, int *value) {
+
+/* Построение максимальной кучи */
+
+void buildMaxHeap(HeapNode *node) {
+    if (node == NULL) {
+        return;
+    }
+
+    buildMaxHeap(node->left);
+
+    buildMaxHeap(node->right);
+
+    heapifyDown(node);
+}
+
+
+/* Извлечение максимального значения */
+
+int extractMax(Heap *heap, int *value) {
     HeapNode *lastNode;
     HeapNode *parent;
 
-    if (root == NULL || *root == NULL || count == NULL ||
-        *count < 1 || value == NULL) {
+
+    if (heap == NULL ||
+        heap->root == NULL ||
+        heap->lastNode == NULL ||
+        value == NULL) {
         return 0;
     }
 
-    *value = (*root)->value;
 
-    if (*count == 1) {
-        free(*root);
-        *root = NULL;
-        *count = 0;
+    /* Максимальное значение хранится в корне */
+
+    *value = heap->root->value;
+
+    lastNode = heap->lastNode;
+
+
+    /* Если остался только корень */
+
+    if (lastNode == heap->root) {
+        free(lastNode);
+
+        heap->root = NULL;
+        heap->lastNode = NULL;
+
         return 1;
     }
 
-    lastNode = getHeapNodeByIndex(*root, *count);
-    parent = getHeapNodeByIndex(*root, *count / 2);
 
-    if (lastNode == NULL || parent == NULL) {
+    parent = lastNode->parent;
+
+
+    if (parent == NULL ||
+        (parent->left != lastNode &&
+         parent->right != lastNode) ||
+        lastNode->previousInserted == NULL) {
         return 0;
     }
 
-    (*root)->value = lastNode->value;
 
-    if (*count % 2 == 0) {
+    /* Переносим значение последнего узла в корень */
+
+    heap->root->value = lastNode->value;
+
+
+    /* Отсоединяем последний узел */
+
+    if (parent->left == lastNode) {
         parent->left = NULL;
     } else {
         parent->right = NULL;
     }
 
-    free(lastNode);
-    (*count)--;
 
-    heapifyDown(*root);
+    /* Находим предыдущий созданный узел */
+
+    heap->lastNode = lastNode->previousInserted;
+
+
+    free(lastNode);
+
+
+    /* Восстанавливаем свойство кучи */
+
+    heapifyDown(heap->root);
 
     return 1;
 }
+
+
+/* Освобождение памяти дерева */
 
 void destroyHeap(HeapNode **root) {
     if (root == NULL || *root == NULL) {
@@ -232,83 +365,102 @@ void destroyHeap(HeapNode **root) {
     }
 
     destroyHeap(&(*root)->left);
+
     destroyHeap(&(*root)->right);
 
     free(*root);
+
     *root = NULL;
 }
 
+
+/* Пирамидальная сортировка */
+
 int heapSort(Deque *deque) {
-    HeapNode *root;
-    HeapNode *current;
-    int heapCount;
+    Heap heap;
+
     int value;
     int emptyStatus;
-    int index;
+
 
     if (deque == NULL) {
         return 0;
     }
 
-    root = NULL;
-    heapCount = 0;
+
+    /* Инициализация кучи */
+
+    heap.root = NULL;
+
+    heap.parentsFront = NULL;
+    heap.parentsBack = NULL;
+
+    heap.lastNode = NULL;
+
+
+    /* Переносим значения из дека в дерево */
+
     emptyStatus = isDequeEmpty(deque);
 
     if (emptyStatus < 0) {
         return 0;
     }
 
+
     while (emptyStatus == 0) {
         if (!popFront(deque, &value)) {
-            destroyHeap(&root);
+            destroyHeap(&heap.root);
+
             return 0;
         }
 
-        if (!insertHeapValue(&root, &heapCount, value)) {
-            if (!pushBack(deque, value)) {
-                destroyHeap(&root);
-                return 0;
-            }
 
-            destroyHeap(&root);
+        if (!insertHeapValue(&heap, value)) {
+            destroyHeap(&heap.root);
+
             return 0;
         }
+
 
         emptyStatus = isDequeEmpty(deque);
 
         if (emptyStatus < 0) {
-            destroyHeap(&root);
+            destroyHeap(&heap.root);
+
             return 0;
         }
     }
 
-    index = heapCount / 2;
 
-    while (index >= 1) {
-        current = getHeapNodeByIndex(root, index);
+    /* Очередь для построения дерева больше не нужна */
 
-        if (current == NULL) {
-            destroyHeap(&root);
+    clearHeapQueue(&heap);
+
+
+    /* Превращаем дерево в максимальную кучу */
+
+    buildMaxHeap(heap.root);
+
+
+    /* Извлекаем максимумы и возвращаем их в дек */
+
+    while (heap.root != NULL) {
+        if (!extractMax(&heap, &value)) {
+            destroyHeap(&heap.root);
+
             return 0;
         }
 
-        heapifyDown(current);
-        index--;
-    }
-
-    while (heapCount > 0) {
-        if (!extractMax(&root, &heapCount, &value)) {
-            destroyHeap(&root);
-            return 0;
-        }
 
         if (!pushFront(deque, value)) {
-            destroyHeap(&root);
+            destroyHeap(&heap.root);
+
             return 0;
         }
     }
 
-    destroyHeap(&root);
+
+    destroyHeap(&heap.root);
 
     return 1;
 }
